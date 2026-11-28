@@ -9,6 +9,10 @@ from dotenv import load_dotenv
 from flask import Flask, render_template, request, redirect, url_for, session, jsonify, flash
 
 import database
+import job_database
+import semantic_search
+import job_matcher
+import job_explainer
 from assessment_data import CAREER_PATHS, ALL_SKILLS_LIST
 from recommendation_engine import (
     analyze_skill_gaps,
@@ -474,6 +478,65 @@ def profile():
 
     roadmap = database.get_active_roadmap(student["id"])
     return render_template("profile.html", student=student, roadmap=roadmap)
+
+@app.route("/jobs")
+def jobs_view():
+    """Intelligent Job Discovery and Match page."""
+    student = get_current_student()
+    student_id = student["id"] if student else "demo_student"
+    profile = job_database.get_candidate_profile(student_id)
+
+    query = request.args.get("q", "").strip()
+    category = request.args.get("category", "All Categories")
+    location = request.args.get("location", "All Locations")
+    job_type = request.args.get("job_type", "All Types")
+
+    filters = {}
+    if category != "All Categories":
+        filters["category"] = category
+    if location != "All Locations":
+        filters["location"] = location
+    if job_type != "All Types":
+        filters["job_type"] = job_type
+
+    if query:
+        # Perform semantic search with FAISS
+        candidate_jobs = semantic_search.search_jobs_semantic(query, top_k=30, filters=filters)
+        ranked_jobs = job_matcher.rank_jobs_for_candidate(profile, jobs_list=candidate_jobs)
+    else:
+        # Full hybrid ranking for the candidate
+        ranked_jobs = job_matcher.rank_jobs_for_candidate(profile, filters=filters, top_k=30)
+
+    saved_jobs = job_database.get_saved_jobs(student_id)
+    saved_ids = {sj["id"] for sj in saved_jobs}
+
+    return render_template(
+        "jobs.html",
+        student=student,
+        profile=profile,
+        ranked_jobs=ranked_jobs,
+        query=query,
+        categories=job_database.JOB_CATEGORIES,
+        locations=job_database.POPULAR_LOCATIONS,
+        selected_category=category,
+        selected_location=location,
+        selected_type=job_type,
+        saved_job_ids=saved_ids
+    )
+
+@app.route("/api/jobs/save", methods=["POST"])
+def api_toggle_save_job():
+    """Toggles bookmarking a job in SQLite."""
+    student = get_current_student()
+    student_id = student["id"] if student else "demo_student"
+    data = request.get_json() or {}
+    job_id = data.get("job_id")
+    if not job_id:
+        return jsonify({"error": "Missing job_id"}), 400
+
+    is_saved = job_database.toggle_save_job(student_id, job_id)
+    # toggle_save_job now returns a plain bool
+    return jsonify({"success": True, "job_id": job_id, "is_saved": bool(is_saved)})
 
 @app.route("/api/reset", methods=["POST"])
 def reset_progress():

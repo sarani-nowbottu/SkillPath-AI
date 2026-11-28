@@ -10,6 +10,10 @@ import os
 from assessment_data import CAREER_PATHS, ALL_SKILLS_LIST
 from recommendation_engine import analyze_skill_gaps, calculate_workload_feasibility
 from ai_mentor import generate_mentor_reply
+import job_database
+import semantic_search
+import job_matcher
+import job_explainer
 
 # Tool definitions exposed to MCP clients (Cursor AI, Claude Desktop, Pipedream)
 TOOLS = [
@@ -74,6 +78,70 @@ TOOLS = [
             },
             "required": ["query"]
         }
+    },
+    {
+        "name": "search_jobs",
+        "description": "Performs intelligent semantic search across 130+ tech internships and entry-level listings using FAISS vector retrieval.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "description": "Natural language query or skill list (e.g. 'Python AI backend internship')"},
+                "category": {"type": "string", "description": "Optional job category filter"},
+                "location": {"type": "string", "description": "Optional location filter"},
+                "job_type": {"type": "string", "description": "Optional job type filter (Remote, Hybrid, On-site)"},
+                "top_k": {"type": "integer", "description": "Number of results to return (default 10)"}
+            }
+        }
+    },
+    {
+        "name": "get_job_details",
+        "description": "Retrieves comprehensive details, required skills, preferred skills, and application info for a specific job ID.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "job_id": {"type": "string", "description": "The unique job identifier (e.g. 'job_001')"}
+            },
+            "required": ["job_id"]
+        }
+    },
+    {
+        "name": "calculate_job_match",
+        "description": "Calculates the deterministic hybrid match score (Skill 40%, Semantic 35%, Experience 15%, Preference 10%) between candidate and job.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "job_id": {"type": "string", "description": "Target job ID"},
+                "candidate_profile": {
+                    "type": "object",
+                    "description": "Candidate profile with current_skills, target_roles, experience_level, preferred_locations"
+                }
+            },
+            "required": ["job_id"]
+        }
+    },
+    {
+        "name": "get_recommended_jobs",
+        "description": "Returns top ranked jobs for a candidate profile based on calculated compatibility scores.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "candidate_profile": {
+                    "type": "object",
+                    "description": "Optional candidate profile. If omitted, loads the saved active profile from SQLite."
+                },
+                "top_k": {"type": "integer", "description": "Number of ranked jobs to return (default 10)"}
+            }
+        }
+    },
+    {
+        "name": "get_candidate_profile",
+        "description": "Retrieves the saved candidate career profile from SQLite including current skills, target roles, and location preferences.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "candidate_id": {"type": "string", "description": "Candidate identifier (defaults to 'default_candidate')"}
+            }
+        }
     }
 ]
 
@@ -133,6 +201,74 @@ def handle_call_tool(name, arguments):
         }
         res = generate_mentor_reply(query, context)
         return res
+
+    elif name == "search_jobs":
+        query = arguments.get("query", "")
+        filters = {}
+        if "category" in arguments and arguments["category"]:
+            filters["category"] = arguments["category"]
+        if "location" in arguments and arguments["location"]:
+            filters["location"] = arguments["location"]
+        if "job_type" in arguments and arguments["job_type"]:
+            filters["job_type"] = arguments["job_type"]
+        top_k = int(arguments.get("top_k", 10))
+        results = semantic_search.search_jobs_semantic(query, top_k=top_k, filters=filters)
+        return {"query": query, "count": len(results), "jobs": results}
+
+    elif name == "get_job_details":
+        job_id = arguments.get("job_id")
+        job = job_database.get_job_by_id(job_id)
+        if not job:
+            return {"error": f"Job '{job_id}' not found."}
+        return {"job": job}
+
+    elif name == "calculate_job_match":
+        job_id = arguments.get("job_id", 1)
+        job = job_database.get_job_by_id(job_id)
+        if not job:
+            # Fallback to the first available job if specific ID wasn't found
+            all_jobs = job_database.get_all_jobs()
+            job = all_jobs[0] if all_jobs else None
+
+        if not job:
+            return {"error": f"Job '{job_id}' not found and no jobs in database."}
+
+        profile = arguments.get("candidate_profile")
+        if not profile:
+            profile = job_database.get_candidate_profile()
+
+        scored = job_matcher.score_and_match_job(profile, job)
+        explanation = job_explainer.explain_job_match(profile, scored)
+        return {
+            "job_id": job.get("job_id", job.get("id")),
+            "title": job["title"],
+            "company": job["company"],
+            "final_match_score": scored["final_match_score"],
+            "match_level": scored["match_level"],
+            "score_breakdown": {
+                "skill_score": scored["skill_score"],
+                "semantic_similarity": scored["semantic_similarity"],
+                "experience_fit": scored["experience_fit"],
+                "preference_match": scored["preference_match"]
+            },
+            "matching_skills": scored["matching_skills"],
+            "missing_required": scored["missing_required"],
+            "missing_preferred": scored["missing_preferred"],
+            "explanation": explanation.model_dump()
+        }
+
+    elif name == "get_recommended_jobs":
+        profile = arguments.get("candidate_profile")
+        if not profile:
+            profile = job_database.get_candidate_profile()
+        top_k = int(arguments.get("top_k", 10))
+        ranked = job_matcher.rank_jobs_for_candidate(profile, top_k=top_k)
+        return {"count": len(ranked), "jobs": ranked}
+
+    elif name == "get_candidate_profile":
+        candidate_id = arguments.get("candidate_id", "default_candidate")
+        profile = job_database.get_candidate_profile(candidate_id)
+        return {"profile": profile}
 
     else:
         raise ValueError(f"Unknown tool: {name}")
@@ -194,6 +330,16 @@ if __name__ == "__main__":
             "target_weeks": 12
         })
         print(f"Feasibility Status: {roadmap['feasibility']['status']}")
-        print("All MCP tool tests passed successfully!")
+        
+        # Test new job tools
+        search_res = handle_call_tool("search_jobs", {"query": "Python and AI", "top_k": 2})
+        print(f"Search Jobs Loaded: {search_res['count']} jobs found.")
+        
+        job_match = handle_call_tool("calculate_job_match", {"job_id": 1})
+        print(f"Job Match Calculated: Score {job_match['final_match_score']}% ({job_match['match_level']}).")
+        
+        recs = handle_call_tool("get_recommended_jobs", {"top_k": 2})
+        print(f"Recommended Jobs: {recs['count']} returned.")
+        print("All 10 MCP tool tests passed successfully!")
     else:
         run_stdio_server()

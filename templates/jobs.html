@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+
+{% block title %}Intelligent Job Discovery & Matches — SkillPath AI{% endblock %}
+
+{% block content %}
+<div class="container" style="max-width: 1100px;">
+    <!-- Page Header -->
+    <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <span class="badge badge-primary">AI Job Match Engine</span>
+            <h1 style="margin-top: 0.5rem; margin-bottom: 0.25rem;">Intelligent Job Matching & Discovery</h1>
+            <p style="color: var(--slate-600); margin: 0;">
+                Personalized rankings computed with our 4-factor formula: 
+                <strong>Skill Match (40%) + Semantic Sim (35%) + Experience Fit (15%) + Preference Match (10%)</strong>
+            </p>
+        </div>
+        <div>
+            <a href="{{ url_for('profile') }}" class="btn btn-secondary btn-sm">Edit Profile Skills</a>
+        </div>
+    </div>
+
+    <!-- Search & Filter Controls Form -->
+    <div class="card" style="margin-bottom: 2rem; background: var(--slate-50); border: 1px solid var(--slate-200);">
+        <form method="GET" action="{{ url_for('jobs_view') }}">
+            <div style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr auto; gap: 0.75rem; align-items: end;">
+                <div>
+                    <label style="font-size: 0.85rem; font-weight: 600; color: var(--slate-700); margin-bottom: 0.25rem; display: block;">
+                        Natural Language / Skill Search
+                    </label>
+                    <input type="text" name="q" value="{{ query }}" placeholder="e.g. Python backend APIs, AI LLMs, Cloud Kubernetes..." 
+                           class="form-control" style="width: 100%; padding: 0.5rem 0.75rem; border-radius: 6px; border: 1px solid var(--slate-300);">
+                </div>
+                <div>
+                    <label style="font-size: 0.85rem; font-weight: 600; color: var(--slate-700); margin-bottom: 0.25rem; display: block;">
+                        Category
+                    </label>
+                    <select name="category" class="form-control" style="width: 100%; padding: 0.5rem; border-radius: 6px; border: 1px solid var(--slate-300);">
+                        <option value="All Categories">All Categories</option>
+                        {% for cat in categories %}
+                            <option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label style="font-size: 0.85rem; font-weight: 600; color: var(--slate-700); margin-bottom: 0.25rem; display: block;">
+                        Location
+                    </label>
+                    <select name="location" class="form-control" style="width: 100%; padding: 0.5rem; border-radius: 6px; border: 1px solid var(--slate-300);">
+                        <option value="All Locations">All Locations</option>
+                        {% for loc in locations %}
+                            <option value="{{ loc }}" {% if selected_location == loc %}selected{% endif %}>{{ loc }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label style="font-size: 0.85rem; font-weight: 600; color: var(--slate-700); margin-bottom: 0.25rem; display: block;">
+                        Job Type
+                    </label>
+                    <select name="job_type" class="form-control" style="width: 100%; padding: 0.5rem; border-radius: 6px; border: 1px solid var(--slate-300);">
+                        <option value="All Types">All Types</option>
+                        <option value="Remote" {% if selected_type == 'Remote' %}selected{% endif %}>Remote</option>
+                        <option value="Hybrid" {% if selected_type == 'Hybrid' %}selected{% endif %}>Hybrid</option>
+                        <option value="On-site" {% if selected_type == 'On-site' %}selected{% endif %}>On-site</option>
+                    </select>
+                </div>
+                <div>
+                    <button type="submit" class="btn btn-primary" style="padding: 0.55rem 1.25rem;">Filter</button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <!-- Match Results Summary Banner -->
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+        <h3 style="margin: 0; font-size: 1.2rem; color: var(--slate-800);">
+            Showing {{ ranked_jobs|length }} Opportunities
+            {% if query %}<span style="font-size: 0.95rem; font-weight: normal; color: var(--slate-500);">matching "{{ query }}"</span>{% endif %}
+        </h3>
+        <span style="font-size: 0.85rem; color: var(--slate-500);">
+            Candidate: <strong>{{ profile.name or 'Alex Chen' }}</strong> ({{ profile.current_skills|length }} listed skills)
+        </span>
+    </div>
+
+    <!-- Job Cards List -->
+    <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+        {% for job in ranked_jobs %}
+            <div class="card" style="border: 1px solid var(--slate-200); padding: 1.5rem; transition: transform 0.15s ease, box-shadow 0.15s ease;"
+                 onmouseover="this.style.boxShadow='0 4px 12px rgba(0,0,0,0.06)'" onmouseout="this.style.boxShadow='none'">
+                
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap;">
+                    <div>
+                        <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.25rem;">
+                            <h2 style="font-size: 1.25rem; font-weight: 700; margin: 0; color: var(--slate-900);">{{ job.title }}</h2>
+                            <span class="badge badge-secondary" style="font-size: 0.75rem;">{{ job.category }}</span>
+                        </div>
+                        <div style="font-size: 0.95rem; color: var(--primary); font-weight: 600; margin-bottom: 0.5rem;">
+                            {{ job.company }}
+                            <span style="color: var(--slate-400); font-weight: normal; margin-left: 0.5rem;">•</span>
+                            <span style="color: var(--slate-600); font-weight: normal; margin-left: 0.5rem;">
+                                📍 {{ job.location }} ({{ job.job_type }}) • 💼 {{ job.experience_level }}
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Match Score Badge -->
+                    <div style="text-align: right;">
+                        <span class="badge {% if job.final_match_score >= 80 %}badge-success{% elif job.final_match_score >= 60 %}badge-primary{% elif job.final_match_score >= 40 %}badge-warning{% else %}badge-secondary{% endif %}" 
+                              style="font-size: 1.1rem; padding: 0.35rem 0.85rem; border-radius: 8px;">
+                            {{ "%.1f"|format(job.final_match_score) }}% Match
+                        </span>
+                        <div style="font-size: 0.8rem; color: var(--slate-500); margin-top: 0.25rem;">{{ job.match_level }}</div>
+                    </div>
+                </div>
+
+                <p style="font-size: 0.92rem; color: var(--slate-700); margin: 0.75rem 0 1rem 0; line-height: 1.5;">
+                    {{ job.description }}
+                </p>
+
+                <!-- 4-Part Metric Badges -->
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.5rem; background: var(--slate-50); padding: 0.6rem 0.8rem; border-radius: 8px; margin-bottom: 1rem; border: 1px solid var(--slate-150);">
+                    <div style="font-size: 0.8rem; color: var(--slate-600);">
+                        🛠️ Skill: <strong>{{ "%.0f"|format(job.skill_score) }}%</strong> <small>(wt 40%)</small>
+                    </div>
+                    <div style="font-size: 0.8rem; color: var(--slate-600);">
+                        🧠 Semantic: <strong>{{ "%.1f"|format(job.semantic_similarity) }}%</strong> <small>(wt 35%)</small>
+                    </div>
+                    <div style="font-size: 0.8rem; color: var(--slate-600);">
+                        📈 Exp Fit: <strong>{{ "%.0f"|format(job.experience_fit) }}%</strong> <small>(wt 15%)</small>
+                    </div>
+                    <div style="font-size: 0.8rem; color: var(--slate-600);">
+                        📌 Pref: <strong>{{ "%.0f"|format(job.preference_match) }}%</strong> <small>(wt 10%)</small>
+                    </div>
+                </div>
+
+                <!-- Matching vs Missing Skills -->
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+                    <div>
+                        <div style="font-size: 0.8rem; font-weight: 700; color: var(--success); margin-bottom: 0.35rem;">
+                            ✓ MATCHING SKILLS ({{ job.matching_skills|length }})
+                        </div>
+                        <div style="display: flex; flex-wrap: wrap; gap: 0.35rem;">
+                            {% if job.matching_skills %}
+                                {% for s in job.matching_skills %}
+                                    <span class="badge badge-success" style="font-size: 0.75rem;">{{ s }}</span>
+                                {% endfor %}
+                            {% else %}
+                                <span style="font-size: 0.8rem; color: var(--slate-400);">None matched yet</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div>
+                        <div style="font-size: 0.8rem; font-weight: 700; color: var(--danger); margin-bottom: 0.35rem;">
+                            ✗ MISSING REQUIRED ({{ job.missing_required|length }})
+                        </div>
+                        <div style="display: flex; flex-wrap: wrap; gap: 0.35rem;">
+                            {% if job.missing_required %}
+                                {% for s in job.missing_required %}
+                                    <span class="badge badge-danger" style="font-size: 0.75rem;">{{ s }}</span>
+                                {% endfor %}
+                            {% else %}
+                                <span style="font-size: 0.8rem; color: var(--success); font-weight: 600;">✓ All required skills matched!</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Footer Action Buttons -->
+                <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--slate-100); padding-top: 0.85rem; flex-wrap: wrap; gap: 0.5rem;">
+                    <div style="display: flex; gap: 0.5rem; align-items: center;">
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="toggleSaveJob({{ job.id }}, this)">
+                            {% if job.id in saved_job_ids %}★ Saved{% else %}☆ Save Job{% endif %}
+                        </button>
+                        {% if job.application_url %}
+                            <a href="{{ job.application_url }}" target="_blank" class="btn btn-secondary btn-sm" style="color: var(--primary);">
+                                Apply Link ↗
+                            </a>
+                        {% endif %}
+                    </div>
+                    <div>
+                        <a href="{{ url_for('onboarding') }}?focus={{ job.title }}" class="btn btn-primary btn-sm">
+                            🗺️ Create Roadmap for Missing Skills →
+                        </a>
+                    </div>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+</div>
+
+<script>
+function toggleSaveJob(jobId, btn) {
+    fetch('/api/jobs/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ job_id: jobId })
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.is_saved) {
+            btn.innerText = '★ Saved';
+            btn.style.color = 'var(--primary)';
+        } else {
+            btn.innerText = '☆ Save Job';
+            btn.style.color = 'inherit';
+        }
+    })
+    .catch(err => console.error('Save error:', err));
+}
+</script>
+{% endblock %}

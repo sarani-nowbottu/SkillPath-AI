@@ -11,10 +11,13 @@ from datetime import datetime, timezone
 DB_PATH = os.path.join(os.path.dirname(__file__), "skillpath.db")
 
 def get_db_connection():
-    """Returns a SQLite connection with foreign keys enabled and Row factory."""
-    conn = sqlite3.connect(DB_PATH)
+    """Returns a SQLite connection with Row factory and 30s timeout."""
+    conn = sqlite3.connect(DB_PATH, timeout=30.0)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON")
+    try:
+        conn.execute("PRAGMA journal_mode = WAL")
+    except Exception:
+        pass
     return conn
 
 def init_db():
@@ -118,6 +121,14 @@ def init_db():
 
     conn.commit()
     conn.close()
+
+    # Initialize job database tables and seed sample jobs
+    try:
+        from job_database import init_job_tables, seed_jobs_if_empty
+        init_job_tables()
+        seed_jobs_if_empty()
+    except Exception as e:
+        print(f"Job database initialization note: {e}")
 
 def seed_demo_student():
     """

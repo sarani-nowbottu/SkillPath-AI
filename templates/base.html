@@ -27,6 +27,7 @@
             <nav>
                 <ul class="nav-links">
                     <li><a href="{{ url_for('index') }}">Home</a></li>
+                    <li><a href="{{ url_for('jobs_view') }}">Job Matches</a></li>
                     <li><a href="{{ url_for('onboarding') }}">Create Plan</a></li>
                     {% if student %}
                         <li><a href="{{ url_for('assessment') }}">Diagnostic Quiz</a></li>
