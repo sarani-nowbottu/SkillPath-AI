@@ -8,7 +8,7 @@ import json
 import os
 from datetime import datetime
 from database import get_db_connection, DB_PATH
-from sample_jobs_data import generate_sample_jobs
+from sample_jobs_data import generate_sample_jobs, JOB_CATEGORIES, LOCATIONS as POPULAR_LOCATIONS, JOB_TYPES
 
 def init_job_tables():
     """Initializes tables for jobs, candidate profiles, and saved listings."""

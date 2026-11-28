@@ -157,7 +157,7 @@ with tab_match:
     with col_flt2:
         loc_filter = st.selectbox("Filter Location", ["All Locations"] + job_database.POPULAR_LOCATIONS, key="match_loc")
     with col_flt3:
-        type_filter = st.selectbox("Filter Job Type", ["All Types", "Remote", "Hybrid", "On-site"], key="match_type")
+        type_filter = st.selectbox("Filter Job Type", ["All Types"] + job_database.JOB_TYPES, key="match_type")
 
     match_filters = {}
     if cat_filter != "All Categories":
@@ -273,7 +273,7 @@ with tab_search:
     with sq_col2:
         s_loc = st.selectbox("Location Filter", ["All Locations"] + job_database.POPULAR_LOCATIONS, key="sem_loc")
     with sq_col3:
-        s_type = st.selectbox("Job Type Filter", ["All Types", "Remote", "Hybrid", "On-site"], key="sem_type")
+        s_type = st.selectbox("Job Type Filter", ["All Types"] + job_database.JOB_TYPES, key="sem_type")
 
     sem_filters = {}
     if s_cat != "All Categories":

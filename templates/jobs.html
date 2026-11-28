@@ -58,9 +58,9 @@
                     </label>
                     <select name="job_type" class="form-control" style="width: 100%; padding: 0.5rem; border-radius: 6px; border: 1px solid var(--slate-300);">
                         <option value="All Types">All Types</option>
-                        <option value="Remote" {% if selected_type == 'Remote' %}selected{% endif %}>Remote</option>
-                        <option value="Hybrid" {% if selected_type == 'Hybrid' %}selected{% endif %}>Hybrid</option>
-                        <option value="On-site" {% if selected_type == 'On-site' %}selected{% endif %}>On-site</option>
+                        {% for jt in job_types %}
+                            <option value="{{ jt }}" {% if selected_type == jt %}selected{% endif %}>{{ jt }}</option>
+                        {% endfor %}
                     </select>
                 </div>
                 <div>

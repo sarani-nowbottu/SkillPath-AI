@@ -518,6 +518,7 @@ def jobs_view():
         query=query,
         categories=job_database.JOB_CATEGORIES,
         locations=job_database.POPULAR_LOCATIONS,
+        job_types=job_database.JOB_TYPES,
         selected_category=category,
         selected_location=location,
         selected_type=job_type,
