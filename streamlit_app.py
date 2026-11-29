@@ -118,10 +118,17 @@ with st.sidebar:
     
     st.markdown("---")
     st.subheader("🛠️ Current Skills")
+    default_skills = candidate_profile.get("current_skills") or ["Python", "Flask", "SQL", "Git", "REST APIs", "Docker"]
+    extra_skills = [
+        "Python", "Flask", "SQL", "Git", "REST APIs", "FastAPI", "Docker",
+        "PyTorch", "Kubernetes", "LangChain", "MongoDB", "C++", "Prompt Engineering",
+        "Scikit-Learn", "TensorFlow", "Pandas", "NumPy", "React", "Node.js", "PostgreSQL", "AWS", "FAISS"
+    ]
+    skill_options = list(dict.fromkeys(ALL_SKILLS_LIST + extra_skills + default_skills))
     existing_skills = st.multiselect(
         "Skills you currently possess:",
-        options=ALL_SKILLS_LIST + ["FastAPI", "Docker", "PyTorch", "Kubernetes", "LangChain", "MongoDB", "C++", "Prompt Engineering"],
-        default=candidate_profile.get("current_skills", ["Python", "Flask", "SQL", "Git", "REST APIs", "Docker"])
+        options=skill_options,
+        default=default_skills
     )
     
     generate_btn = st.button("🚀 Generate Roadmap", use_container_width=True)
